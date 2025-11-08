@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pixora</title>
+<style>
+body { font-family: Arial, sans-serif; margin: 0; background: #f0f0f0; }
+
+header { background: #ff0055; color: white; padding: 10px; display: flex; justify-content: space-between; align-items: center; }
+#logoHeader { height: 30px; border-radius: 5px; transition: transform 0.3s ease; }
+#logoHeader:hover { transform: scale(0.85); }
+
+#logoLogin, #logoSignUp { height: 30px; border-radius: 5px; transition: transform 0.3s ease; }
+#logoLogin:hover, #logoSignUp:hover { transform: scale(0.85); }
+
+.container { display: flex; flex-wrap: wrap; justify-content: center; padding: 10px; min-height: 300px; }
+.post { background: white; border-radius: 10px; padding: 10px; margin: 10px; width: 300px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); position: relative; }
+.post img, .post video { width: 100%; border-radius: 10px; }
+.actions { display: flex; justify-content: space-between; margin-top: 5px; }
+button { padding: 5px 10px; border: none; border-radius: 5px; cursor: pointer; }
+
+#chat { position: fixed; bottom: 0; right: 10px; background: white; border-radius: 10px; width: 300px; max-height: 400px; overflow-y: auto; box-shadow: 0 2px 10px rgba(0,0,0,0.2); display: none; flex-direction: column; }
+#chat input { padding: 10px; width: calc(100% - 20px); margin: 5px; border-radius: 5px; border: 1px solid #ccc; }
+#chat .messages { padding: 10px; flex: 1; overflow-y: auto; }
+#chat .message { margin: 5px 0; padding: 5px 10px; background: #f0f0f0; border-radius: 5px; position: relative; }
+.deleteMessage { position: absolute; top: 3px; right: 5px; background:red; color:white; font-size:12px; border:none; border-radius:3px; cursor:pointer; }
+
+#loginDiv, #signupDiv { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; }
+#loginDiv input, #signupDiv input { margin: 5px; padding: 10px; width: 200px; }
+
+#makePost, #searchDiv { margin: 10px; text-align: center; }
+#chat button { margin-top:5px; }
+.deletePost { background:red; color:white; font-size:12px; border:none; border-radius:3px; cursor:pointer; margin-left:5px; }
+
+</style>
+</head>
+<body>
+
+<div id="loginDiv">
+  <img src="k.jpeg" alt="Pixora Logo" id="logoLogin">
+  <h2>Pixora Login / Sign Up</h2>
+  <input type="text" id="username" placeholder="Username">
+  <input type="password" id="password" placeholder="Password">
+  <button onclick="login()">Login</button>
+  <button onclick="showSignUp()">Sign Up</button>
+</div>
+
+<div id="signupDiv" style="display:none;">
+  <img src="k.jpeg" alt="Pixora Logo" id="logoSignUp">
+  <h2>Create Account</h2>
+  <input type="text" id="newUsername" placeholder="Username">
+  <input type="password" id="newPassword" placeholder="Password">
+  <button onclick="signUp()">Create Account</button>
+  <button onclick="backToLogin()">Back to Login</button>
+</div>
+
+<div id="app" style="display:none;">
+  <header>
+    <div>
+      <img src="k.jpeg" alt="Logo" id="logoHeader">
+      <span>Pixora</span>
+    </div>
+    <div>
+      <button onclick="toggleChat()">Chat</button>
+      <button onclick="logout()">Logout</button>
+    </div>
+  </header>
+
+  <div id="profileStats" style="text-align:center; margin:10px;"></div>
+
+  <div id="searchDiv">
+    <input type="text" id="searchInput" placeholder="Search friends..." onkeyup="searchFriends()">
+    <div id="searchResults"></div>
+  </div>
+
+  <div id="makePost">
+    <input type="file" id="postFile" accept="image/*,video/*">
+    <button onclick="makePost()">Make a Post</button>
+  </div>
+
+  <div class="container" id="feed">
+    <p id="emptyFeed" style="text-align:center; width:100%;">BE THE FIRST ONE TO MAKE A POST AND GET FAMOUS</p>
+  </div>
+
+  <div id="chat">
+    <div id="chatUsers" style="padding:10px;">
+      <p>Choose someone to chat with:</p>
+      <div id="chatUserList"></div>
+    </div>
+    <div id="chatBox" style="display:none; flex-direction:column; height:100%;">
+      <div class="messages" id="messages"></div>
+      <input type="text" id="chatInput" placeholder="Type a message..." onkeydown="if(event.key==='Enter'){sendMessage();}">
+      <button onclick="backToUserList()">Back</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let users = JSON.parse(localStorage.getItem('pixoraUsers')) || [
+  {username:'MALIK DEVELOPER ✔️', password:'12', followers:20000, following:3},
+  {username:'Alice', password:'123', followers:0, following:0},
+  {username:'Bob', password:'123', followers:0, following:0},
+  {username:'Charlie', password:'123', followers:0, following:0}
+];
+localStorage.setItem('pixoraUsers', JSON.stringify(users));
+
+let currentUser;
+let chatWith = null;
+
+function login() {
+  const username = document.getElementById('username').value.trim();
+  const password = document.getElementById('password').value;
+  users = JSON.parse(localStorage.getItem('pixoraUsers')) || [];
+  const user = users.find(u => u.username===username && u.password===password);
+  if(user){
+    currentUser = user;
+    localStorage.setItem('pixoraUser', username);
+    showApp();
+  } else alert('Wrong username or password!');
+}
+function logout() {
+  localStorage.removeItem('pixoraUser');
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('loginDiv').style.display = 'flex';
+}
+
+function showSignUp() { document.getElementById('loginDiv').style.display = 'none'; document.getElementById('signupDiv').style.display = 'flex'; }
+function backToLogin() { document.getElementById('signupDiv').style.display = 'none'; document.getElementById('loginDiv').style.display = 'flex'; }
+function signUp() {
+  const username = document.getElementById('newUsername').value.trim();
+  const password = document.getElementById('newPassword').value;
+  if(!username || !password){ alert('Enter username and password'); return; }
+  users = JSON.parse(localStorage.getItem('pixoraUsers')) || [];
+  if(users.find(u => u.username === username)) { alert('Username already exists'); return; }
+  const newUser = { username, password, followers:0, following:0 };
+  users.push(newUser);
+  localStorage.setItem('pixoraUsers', JSON.stringify(users));
+  alert('Account created! Please login.');
+  backToLogin();
+}
+
+function showApp() {
+  document.getElementById('loginDiv').style.display = 'none';
+  document.getElementById('signupDiv').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  document.getElementById('profileStats').innerHTML = 
+    `<strong>${currentUser.username}</strong><br>Followers: ${currentUser.followers} | Following: ${currentUser.following}`;
+  updateSearchResults();
+  renderFeed();
+}
+
+window.onload = () => {
+  let savedUser = localStorage.getItem('pixoraUser');
+  users = JSON.parse(localStorage.getItem('pixoraUsers')) || [];
+  if(savedUser){
+    const user = users.find(u=>u.username===savedUser);
+    if(user){
+      currentUser = user;
+      showApp();
+    }
+  }
+}
+
+function makePost() {
+  const file = document.getElementById('postFile').files[0];
+  if(!file){ alert('Select a file first'); return; }
+  const reader = new FileReader();
+  reader.onload = function(e){
+    const newPost = {
+      username: currentUser.username,
+      type: file.type.startsWith('image/') ? 'image' : 'video',
+      src: e.target.result,
+      likes: 0,
+      comments: []
+    };
+    let posts = JSON.parse(localStorage.getItem('pixoraPosts')) || [];
+    posts.push(newPost);
+    localStorage.setItem('pixoraPosts', JSON.stringify(posts));
+    renderFeed();
+  }
+  reader.readAsDataURL(file);
+}
+
+function renderFeed(){
+  const feed = document.getElementById('feed');
+  feed.innerHTML = '';
+  let posts = JSON.parse(localStorage.getItem('pixoraPosts')) || [];
+  if(posts.length === 0){
+    feed.innerHTML = '<p style="text-align:center; width:100%;">BE THE FIRST ONE TO MAKE A POST AND GET FAMOUS</p>';
+    return;
+  }
+  posts.forEach((post,index) => {
+    const div = document.createElement('div');
+    div.className = 'post';
+    div.innerHTML = `<strong>${post.username}</strong>
+      ${post.type==='image'?`<img src="${post.src}">`:`<video src="${post.src}" controls></video>`}
+      <p>Likes: ${post.likes}</p>
+      <div class="actions">
+        <button onclick="toggleLike(this)">${post.likes>0?'Liked':'Like'}</button>
+        <button onclick="toggleFollow(this)">Follow</button>
+        <button onclick="comment(this)">Comment</button>
+        <button class="deletePost" onclick="deletePost(${index})">Delete Post</button>
+      </div>
+      <div class="comments">
+        ${post.comments.map(c=>`<p><strong>${c.username}:</strong> ${c.text}</p>`).join('')}
+      </div>`;
+    feed.appendChild(div);
+  });
+}
+
+function deletePost(index){
+  let posts = JSON.parse(localStorage.getItem('pixoraPosts')) || [];
+  posts.splice(index,1);
+  localStorage.setItem('pixoraPosts', JSON.stringify(posts));
+  renderFeed();
+}
+
+function toggleFollow(button) {
+  const postElement = button.closest('.post');
+  const postUser = postElement.querySelector('strong').textContent.trim();
+
+  if (postUser === currentUser.username) return;
+
+  let users = JSON.parse(localStorage.getItem('pixoraUsers')) || [];
+  const me = users.find(u => u.username === currentUser.username);
+  const them = users.find(u => u.username === postUser);
+
+  if (!me || !them) return;
+
+  if (button.textContent === 'Follow') {
+    button.textContent = 'Unfollow';
+    me.following++;
+    them.followers++;
+  } else {
+    button.textContent = 'Follow';
+    if (me.following > 0) me.following--;
+    if (them.followers > 0) them.followers--;
+  }
+
+  localStorage.setItem('pixoraUsers', JSON.stringify(users));
+
+  const profileStats = document.getElementById('profileStats');
+  if (profileStats) {
+    profileStats.innerHTML = `<strong>${currentUser.username}</strong><br>Followers: ${me.followers} | Following: ${me.following}`;
+  }
+
+  updateSearchResults();
+}
+
+function toggleLike(button){
+  const postIndex = Array.from(document.querySelectorAll('.post')).indexOf(button.closest('.post'));
+  let posts = JSON.parse(localStorage.getItem('pixoraPosts')) || [];
+  if(button.textContent==='Like'){ 
+    button.textContent='Liked'; 
+    posts[postIndex].likes++; 
+  }
+  else { 
+    button.textContent='Like'; 
+    posts[postIndex].likes--; 
+  }
+  localStorage.setItem('pixoraPosts', JSON.stringify(posts));
+  renderFeed();
+}
+
+function comment(button){
+  const commentText = prompt('Write a comment:');
+  if(!commentText) return;
+  const postIndex = Array.from(document.querySelectorAll('.post')).indexOf(button.closest('.post'));
+  let posts = JSON.parse(localStorage.getItem('pixoraPosts')) || [];
+  posts[postIndex].comments.push({username: currentUser.username, text: commentText});
+  localStorage.setItem('pixoraPosts', JSON.stringify(posts));
+  renderFeed();
+}
+
+function toggleChat(){
+  const chat = document.getElementById('chat');
+  chat.style.display = chat.style.display==='flex'?'none':'flex';
+  if(chat.style.display==='flex') showChatUserList();
+}
+function showChatUserList(){
+  document.getElementById('chatUsers').style.display = 'block';
+  document.getElementById('chatBox').style.display = 'none';
+  const listDiv = document.getElementById('chatUserList');
+  listDiv.innerHTML = '';
+  users.forEach(u => {
+    if(u.username !== currentUser.username){
+      const btn = document.createElement('button');
+      btn.textContent = u.username;
+      btn.onclick = () => openChatWith(u.username);
+      listDiv.appendChild(btn);
+    }
+  });
+}
+function openChatWith(username){
+  chatWith = username;
+  document.getElementById('chatUsers').style.display = 'none';
+  document.getElementById('chatBox').style.display = 'flex';
+  renderChatMessages(chatWith);
+}
+function renderChatMessages(username){
+  const messagesDiv = document.getElementById('messages');
+  messagesDiv.innerHTML = '';
+  let chatData = JSON.parse(localStorage.getItem('pixoraChats')) || {};
+  const msgs = chatData[currentUser.username]?.[username] || [];
+  msgs.forEach((m,index)=>{
+    const p = document.createElement('div');
+    p.className = 'message';
+    p.innerHTML = `<strong>${m.sender}:</strong> ${m.text} <button class="deleteMessage" onclick="deleteMessage(${index})">X</button>`;
+    messagesDiv.appendChild(p);
+  });
+  messagesDiv.scrollTop = messagesDiv.scrollHeight;
+}
+function sendMessage(){
+  const input = document.getElementById('chatInput');
+  const msg = input.value.trim();
+  if(!msg || !chatWith) return;
+
+  let chatData = JSON.parse(localStorage.getItem('pixoraChats')) || {};
+  if(!chatData[currentUser.username]) chatData[currentUser.username] = {};
+  if(!chatData[currentUser.username][chatWith]) chatData[currentUser.username][chatWith] = [];
+  const messageObj = { sender: currentUser.username, text: msg };
+  chatData[currentUser.username][chatWith].push(messageObj);
+
+  if(!chatData[chatWith]) chatData[chatWith] = {};
+  if(!chatData[chatWith][currentUser.username]) chatData[chatWith][currentUser.username] = [];
+  chatData[chatWith][currentUser.username].push(messageObj);
+
+  localStorage.setItem('pixoraChats', JSON.stringify(chatData));
+  renderChatMessages(chatWith);
+  input.value = '';
+}
+function deleteMessage(index){
+  let chatData = JSON.parse(localStorage.getItem('pixoraChats')) || {};
+  chatData[currentUser.username][chatWith].splice(index,1);
+  chatData[chatWith][currentUser.username].splice(index,1);
+  localStorage.setItem('pixoraChats', JSON.stringify(chatData));
+  renderChatMessages(chatWith);
+}
+function backToUserList(){ chatWith = null; showChatUserList(); }
+
+function searchFriends(){
+  const query = document.getElementById('searchInput').value.toLowerCase();
+  const results = users.filter(u=>u.username.toLowerCase().includes(query) && u.username!==currentUser.username);
+  const resultsDiv = document.getElementById('searchResults');
+  resultsDiv.innerHTML = '';
+  results.forEach(u=>{
+    const div = document.createElement('div');
+    div.textContent = `${u.username} - Followers: ${u.followers}`;
+    resultsDiv.appendChild(div);
+  });
+}
+function updateSearchResults(){ searchFriends(); }
+
+</script>
+</body>
+</html>
